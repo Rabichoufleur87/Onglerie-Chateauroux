@@ -167,6 +167,12 @@
             etatCreneaux.textContent = "Disponibilité non vérifiée pour ce jour : le salon confirmera votre créneau.";
             return;
           }
+          // Les rendez-vous se prennent uniquement à l'heure pile : si l'agenda
+          // (encore en cours de mise à jour côté script) renvoie aussi des
+          // demi-heures, on les ignore ici pour ne proposer que des heures rondes.
+          json.creneaux = json.creneaux.filter(function (creneau) {
+            return (creneau.heure || "").slice(-2) === "00";
+          });
           if (json.creneaux.length === 0) {
             champHeure.innerHTML = '<option value="" disabled selected>Aucun horaire disponible</option>';
             champHeure.disabled = true;
