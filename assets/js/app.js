@@ -92,7 +92,7 @@
     var etatCreneaux = document.querySelector("[data-creneaux-etat]");
 
     // ===== Jours proposés (aujourd'hui + 44 jours) =====
-    var JOURS_PROPOSES = 45;
+    var JOURS_PROPOSES = 365;
     var versISO = function (date) {
       var mois = ("0" + (date.getMonth() + 1)).slice(-2);
       var jour = ("0" + date.getDate()).slice(-2);

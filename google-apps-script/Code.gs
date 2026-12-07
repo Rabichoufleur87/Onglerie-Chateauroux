@@ -118,7 +118,7 @@ function traiterDemande(e) {
 
 var LIMITES = {
   longueurs: { prestation: 150, nom: 80, telephone: 20, email: 120, message: 1000 },
-  joursMaxAVenir: 180,
+  joursMaxAVenir: 365,
   demandesParEmailParHeure: 3,
   demandesParTelephoneParHeure: 3,
   demandesTotalesPar10Min: 20,
