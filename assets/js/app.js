@@ -91,8 +91,11 @@
     var champHeure = document.getElementById("rdv-heure");
     var etatCreneaux = document.querySelector("[data-creneaux-etat]");
 
-    // ===== Jours proposés (aujourd'hui + 44 jours) =====
+    // ===== Jours proposés (aujourd'hui + 1 an) =====
     var JOURS_PROPOSES = 365;
+    // Aucun rdv avant cette date (incluse) : à retirer ou changer quand ce
+    // n'est plus d'actualité. Laisser "" pour désactiver cette limite.
+    var DATE_MIN_RESERVATION = "2027-01-04";
     var versISO = function (date) {
       var mois = ("0" + (date.getMonth() + 1)).slice(-2);
       var jour = ("0" + date.getDate()).slice(-2);
@@ -103,8 +106,10 @@
       for (var i = 0; i < JOURS_PROPOSES; i++) {
         var jour = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate() + i);
         if (jour.getDay() === 0) { continue; } // fermé le dimanche
+        var iso = versISO(jour);
+        if (DATE_MIN_RESERVATION && iso < DATE_MIN_RESERVATION) { continue; }
         var option = document.createElement("option");
-        option.value = versISO(jour);
+        option.value = iso;
         var libelle = jour.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
         option.textContent = (i === 0 ? "Aujourd'hui — " : i === 1 ? "Demain — " : "") + libelle.charAt(0).toUpperCase() + libelle.slice(1);
         champDate.appendChild(option);
@@ -427,7 +432,7 @@
           })
           .then(function () {
             boutonEnvoyer.disabled = false;
-            libelleEnvoyer.textContent = "Envoyer la demande";
+            libelleEnvoyer.textContent = "Réserver le créneau";
           });
 
         return;

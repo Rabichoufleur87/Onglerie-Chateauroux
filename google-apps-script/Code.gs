@@ -134,6 +134,10 @@ var LIMITES = {
 // Ces jours ne sont ni proposés ni acceptés.
 var JOURS_FERMES = [0]; // fermé le dimanche
 
+// Aucun rdv avant cette date (incluse) : ni proposé, ni accepté.
+// Laisser "" pour désactiver cette limite.
+var DATE_MIN_RESERVATION = "2027-01-04";
+
 // ===== Horaires =====
 
 function versMinutes(hhmm) {
@@ -227,6 +231,7 @@ function validerDemande(brut) {
   if (debut < maintenant) { return null; }
   if (debut - maintenant > LIMITES.joursMaxAVenir * 24 * 3600 * 1000) { return null; }
   if (JOURS_FERMES.indexOf(debut.getDay()) !== -1) { return null; }
+  if (DATE_MIN_RESERVATION && p.date < DATE_MIN_RESERVATION) { return null; }
 
   return p;
 }
@@ -328,6 +333,83 @@ function envoyerEmailPatron(p) {
   }
 }
 
+// Adresse affichée dans l'email de rappel envoyé la veille du rdv.
+var ADRESSE_SALON = "71 rue de la Poste, 36000 Châteauroux";
+
+// Marqueur ajouté à la description de l'événement une fois le rappel
+// envoyé, pour ne jamais en renvoyer un deuxième pour le même rdv.
+var MARQUEUR_RAPPEL_ENVOYE = "[Rappel envoyé]";
+
+// Rappel automatique la veille de chaque rdv pris via le site.
+//
+// Cette fonction ne s'exécute pas toute seule : il faut créer un
+// déclencheur une seule fois, depuis l'éditeur Apps Script :
+//   Déclencheurs (icône horloge dans le menu de gauche)
+//   → Ajouter un déclencheur
+//   → Fonction à exécuter : envoyerRappelsVeille
+//   → Type de source d'événement : Basé sur la durée
+//   → Type de déclencheur basé sur le temps : Minuteur journalier
+//   → Choisir une plage horaire, par ex. 18h à 19h
+//   → Enregistrer
+function envoyerRappelsVeille() {
+  var agenda = CalendarApp.getCalendarById(CALENDAR_ID);
+
+  var debutDemain = new Date();
+  debutDemain.setDate(debutDemain.getDate() + 1);
+  debutDemain.setHours(0, 0, 0, 0);
+  var finDemain = new Date(debutDemain.getTime() + 24 * 3600 * 1000);
+
+  var evenements = agenda.getEvents(debutDemain, finDemain);
+
+  evenements.forEach(function (ev) {
+    // Ne concerne que les rdv créés par le site (voir traiterDemande),
+    // pas les autres événements que la patronne peut avoir dans son agenda.
+    if (String(ev.getTitle() || "").indexOf("RDV — ") !== 0) { return; }
+
+    var description = String(ev.getDescription() || "");
+    if (description.indexOf(MARQUEUR_RAPPEL_ENVOYE) !== -1) { return; }
+
+    var matchEmail = description.match(/^Email\s*:\s*(.+)$/m);
+    if (!matchEmail) { return; }
+    var email = matchEmail[1].trim();
+
+    var matchNom = description.match(/^Client\s*:\s*(.+)$/m);
+    var matchPrestation = description.match(/^Prestation\s*:\s*(.+)$/m);
+    var nom = matchNom ? matchNom[1].trim() : "";
+    var prestation = matchPrestation ? matchPrestation[1].trim() : "";
+
+    var debut = ev.getStartTime();
+    var dateAffichee =
+      ("0" + debut.getDate()).slice(-2) + "/" +
+      ("0" + (debut.getMonth() + 1)).slice(-2) + "/" +
+      debut.getFullYear();
+    var heureAffichee =
+      ("0" + debut.getHours()).slice(-2) + ":" + ("0" + debut.getMinutes()).slice(-2);
+
+    var sujet = "Rappel : votre rendez-vous demain — Fnails.chtrx";
+    var corps = [
+      "Bonjour " + nom + ",",
+      "",
+      "Petit rappel : vous avez rendez-vous demain chez Fnails.chtrx.",
+      "",
+      "Prestation : " + prestation,
+      "Date : " + dateAffichee,
+      "Heure : " + heureAffichee,
+      "Adresse : " + ADRESSE_SALON,
+      "",
+      "À demain !",
+      "Fnails.chtrx"
+    ].join("\n");
+
+    try {
+      MailApp.sendEmail(email, sujet, corps);
+      ev.setDescription(description + "\n" + MARQUEUR_RAPPEL_ENVOYE);
+    } catch (erreur) {
+      // Ce rappel a échoué : on continue avec les autres rdv du jour.
+    }
+  });
+}
+
 // Renvoie, pour un jour et une durée de prestation donnés, la liste des
 // créneaux possibles avec leur disponibilité réelle (agenda consulté en
 // lecture seule — rien n'est créé ni modifié ici).
@@ -353,6 +435,9 @@ function obtenirCreneaux(e) {
     return reponse({ ok: false, raison: "invalide" });
   }
   if (JOURS_FERMES.indexOf(jour.getDay()) !== -1) {
+    return reponse({ ok: true, ferme: true, creneaux: [] });
+  }
+  if (DATE_MIN_RESERVATION && date < DATE_MIN_RESERVATION) {
     return reponse({ ok: true, ferme: true, creneaux: [] });
   }
 
